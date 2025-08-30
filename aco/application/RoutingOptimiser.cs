@@ -1,6 +1,10 @@
-﻿using System.Threading.Tasks;
-using Godot;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
 using gpuaco.aco.core;
+using static Godot.GD;
 
 namespace gpuaco.aco.application;
 
@@ -9,6 +13,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private readonly RoutingCostCalculator _routingCostCalculator = new();
     
     private static readonly int AntsPerIteration = 100;
+    private static readonly int AntsPerSubIteration = 10;
     private static readonly float PheromoneEvaporationRate = 0.001f;
     private static readonly float PheromoneSuccessMultiplier = 1.01f;
     
@@ -16,14 +21,87 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     
     public Connection[] UpdateOptimalCableRouting()
     {
-        (Connection[][] routings, float[] costs) = GenerateAndCostRoutings(_pheromones, AntsPerIteration);
-        (Connection[] bestRouting, float bestCost) = GetBestRoutingAndCost(routings, costs);
-        UpdatePheromones(ref _pheromones, bestRouting, bestCost);
-        GD.Print(bestCost);
-        return bestRouting;
+        Random random = new();
+        
+        // Do a dumb update
+        (Connection[][][] routings, float[] costs) = GenerateAndCostRoutings(_pheromones, AntsPerIteration);
+        (Connection[][] bestRouting, float bestCost) = GetBestRoutingAndCost(routings, costs);
+        
+        // Now decompose into strings and do more updates, where only some strings are changed at once
+        
+        // Start by getting the midpoint of each route
+        Connection[][] routingToImprove = bestRouting;
+        Vector2[] routeMidpoints = new Vector2[routingToImprove.Length];
+        for (int i = 0; i < routingToImprove.Length; i++)
+        {
+            routeMidpoints[i] = GetRouteMidpoint(routingToImprove[i]);
+        }
+        
+        // Every single route has at least 1 re-calculation
+        for (int routeIndex = 0; routeIndex < routingToImprove.Length - 1; routeIndex++)
+        {
+            // Remove this and another route from the routing
+            int otherRouteIndex = GetOtherRouteIndex(routeIndex, routingToImprove, routeMidpoints, random);
+            Connection[] routesToRemoved = routingToImprove[routeIndex].Concat(routingToImprove[otherRouteIndex]).ToArray();
+        
+            // Generate a new routing filling in the new gaps
+            (Connection[][][] subRoutings, float[] subCosts) = GenerateAndCostRoutings(_pheromones, AntsPerSubIteration, bestRouting, routesToRemoved);
+            (Connection[][] bestSubRouting, float bestSubCost) = GetBestRoutingAndCost(subRoutings, subCosts);
+            
+            // If an improvement has been made, use it
+            if (bestSubCost < bestCost)
+            {
+                bestRouting = bestSubRouting;
+                bestCost = bestSubCost;
+            }
+        }
+        
+        UpdatePheromones(ref _pheromones, ConnectionUtils.FlattenConnections(bestRouting), bestCost);
+        Print(bestCost);
+        return ConnectionUtils.FlattenConnections(bestRouting);
     }
 
-    public (Connection[], float) GetBestRoutingAndCost(Connection[][] routings, float[] costs)
+    private int GetOtherRouteIndex(int routeIndex, Connection[][] routing, Vector2[] routeMidpoints, Random random)
+    {
+        if (routing.Length != routeMidpoints.Length)
+            throw new ArgumentException("routeMidpoints length must match routing length");
+
+        float[] weights = new float[routing.Length];
+        
+        for (int i = 0; i < routing.Length; i++)
+        {
+            if (i == routeIndex)
+            {
+                weights[i] = 0; 
+                
+            }
+            else
+            {
+                Vector2 offset = routeMidpoints[i] - routeMidpoints[routeIndex];
+                weights[i] = 1 / (offset.Length() + 0.01f);
+            }
+        }
+        
+        int otherRoutingIndex = RandomUtils.WeightedRandomIndex(weights, random);
+        
+        return otherRoutingIndex;
+        
+    }
+
+    public Vector2 GetRouteMidpoint(Connection[] route)
+    {
+        Vector2 midpoint = new Vector2(0.0f, 0.0f);
+
+        for (int i = 0; i < route.Length; i++)
+        {
+            midpoint += farm.AllNodes[route[i].Node1];  
+        }
+        midpoint += farm.AllNodes[route[^1].Node2];
+        
+        return midpoint / (route.Length + 1);
+    }
+
+    public (Connection[][], float) GetBestRoutingAndCost(Connection[][][] routings, float[] costs)
     {
         int bestIndex = 0;
         float bestCost = float.MaxValue;
@@ -39,19 +117,19 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 
         return (routings[bestIndex], bestCost);
     }
-
-
-    public (Connection[][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count)
+    
+    public (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
+        Connection[][]? routing = null, Connection[]? routesToRemove = null)
     {
-        (Connection[], float)[] results = new (Connection[], float)[count];
+        (Connection[][], float)[] results = new (Connection[][], float)[count];
 
         Parallel.For((long)0, count, i =>
         {
-            results[i] = GenerateAndCostSingleRouting(pheromones);
+            results[i] = GenerateAndCostSingleRouting(pheromones, routing, routesToRemove);
         });
 
         // Split into two arrays
-        Connection[][] routings = new Connection[count][];
+        Connection[][][] routings = new Connection[count][][];
         float[] costs = new float[count];
 
         for (int i = 0; i < count; i++)
@@ -63,12 +141,18 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         return (routings, costs);
     }
     
-    private (Connection[], float) GenerateAndCostSingleRouting(Pheromones pheromones)
+    private (Connection[][], float) GenerateAndCostSingleRouting(Pheromones pheromones, 
+        Connection[][]? routing = null, Connection[]? routesToRemove = null)
     {
         RoutingGenerator routingGenerator = new(farm, possibleConnections);
+        
+        if (routing != null) {routingGenerator.SetRouting(routing);}
+        if (routesToRemove != null) {routingGenerator.RemoveRoutes(routesToRemove);}
+        
         Connection[][] connections = routingGenerator.GenerateRouting(pheromones);
         Connection[] flatConnections = ConnectionUtils.FlattenConnections(connections);
-        return (flatConnections, _routingCostCalculator.CalculateCost(farm, flatConnections));
+        
+        return (connections, _routingCostCalculator.CalculateCost(farm, flatConnections));
     }
 
     private void UpdatePheromones(ref Pheromones pheromones, Connection[] bestRouting, float bestCost)
