@@ -39,6 +39,13 @@ public partial class AcoNode : Node
     
     // ======================================== BUTTONS SECTION END ========================================= //
 
+    // Get a farm
+    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm();
+    
+    private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
+    private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
+    private RoutingOptimiser _routingOptimiser = new(Farm, PossibleConnections);
+    private Connection[] _routing = [];
 
     private void ResetSimulation()
     {
@@ -49,44 +56,40 @@ public partial class AcoNode : Node
             AddChild(_pointVisualizer);
         }
         
-        // Get a farm
-        Farm farm = DefaultFarm.GetDefaultFarm();
+        _routingOptimiser = new RoutingOptimiser(Farm, PossibleConnections);
+        UpdateRouting();
+        UpdateDrawing();
+    }
+
+    public override void _Process(double delta)
+    {
         
-        // Visualise the WTG and OSP positions
+        if (SimulationPaused)
+        {
+            return;
+        }
+
+        UpdateRouting();
+        UpdateDrawing();
+    }
+
+    private void UpdateRouting()
+    {
+        
+        _routing = _routingOptimiser.UpdateOptimalCableRouting();
+    }
+
+    private void UpdateDrawing()
+    {
+        ClearDrawing();
+        DrawFarm();
+        DrawRoute(Farm, _routing);
+    }
+
+    private void ClearDrawing()
+    {
         _pointVisualizer.ClearPoints();
         _pointVisualizer.ClearLines();
-            
-        foreach(Vector2 wtgNode in farm.WtgNodes)
-        {
-            _pointVisualizer.AddPoint(wtgNode, 50f, new Color(1, 0, 0));
-        }
-        foreach(Vector2 ospNode in farm.OspNodes)
-        {
-            _pointVisualizer.AddPoint(ospNode, 100f, new Color(0, 1, 0));
-        }
-        
-        // Visualise the possible connections
-        PossibleConnectionBuilder possibleConnectionBuilder = new(farm);
-        PossibleConnections possibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
-
-        foreach (Connection connection in ConnectionUtils.FlattenConnections(possibleConnections.WtgConnectionsPerWtg))
-        {
-            (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
-        }
-        
-        foreach (Connection connection in ConnectionUtils.FlattenConnections(possibleConnections.OspConnectionsPerWtg))
-        {
-            (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
-        }
-        
-        // Generate a random routing
-        RoutingOptimiser routingOptimiser = new RoutingOptimiser(farm, possibleConnections);
-        Connection[] routing = routingOptimiser.GenerateOptimalCableRouting();
-        DrawRoute(farm, routing);
-        
-        
     }
 
     private void DrawRoute(Farm farm, Connection[] route)
@@ -95,6 +98,34 @@ public partial class AcoNode : Node
         {
             (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 50.0f, new Color(0, 0, 1));
+        }
+    }
+
+    private void DrawFarm()
+    {
+        foreach (Vector2 wtgNode in Farm.WtgNodes)
+        {
+            _pointVisualizer.AddPoint(wtgNode, 50f, new Color(1, 0, 0));
+        }
+
+        foreach (Vector2 ospNode in Farm.OspNodes)
+        {
+            _pointVisualizer.AddPoint(ospNode, 100f, new Color(0, 1, 0));
+        }
+    }
+
+    private void DrawPossibleConnections()
+    {
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.WtgConnectionsPerWtg))
+        {
+            (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
+        }
+        
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.OspConnectionsPerWtg))
+        {
+            (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
     }
     

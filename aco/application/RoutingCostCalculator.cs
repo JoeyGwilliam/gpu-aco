@@ -2,9 +2,9 @@
 
 namespace gpuaco.aco.application;
 
-public class RoutingScorer
+public class RoutingCostCalculator
 {
-    public float ScoreRouting(Farm farm, Connection[] connections)
+    public float CalculateCost(Farm farm, Connection[] connections)
     {
         float totalLength = 0;
 
@@ -13,6 +13,6 @@ public class RoutingScorer
             totalLength += (farm.AllNodes[connection.Node1] - farm.AllNodes[connection.Node2]).Length();
         }
 
-        return 1 / totalLength;
+        return totalLength;
     }
 }
