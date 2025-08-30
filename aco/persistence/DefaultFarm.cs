@@ -1,86 +1,14 @@
-using System.Linq;
-using Godot;
-using gpuaco.display;
+﻿using System.Numerics;
+using gpuaco.aco.core;
 
-namespace gpuaco.aco;
+namespace gpuaco.aco.persistence;
 
-[Tool]
-public partial class Aco : Node
+public static class DefaultFarm
 {
-    PointVisualizer _pointVisualizer = new();
-    
-    // ======================================== BUTTONS SECTION ============================================ //
-    [ExportGroup("Simulation")]
-    [Export]
-    public bool SimulationPaused;
-
-    private bool _reset = true; 
-    [ExportGroup("Simulation")]
-    [Export]
-    public bool Reset { get => _reset;
-        set
-        {
-            _reset = value;
-            ResetSimulation();
-        }} 
-
-    // private bool _startSimulation = true; 
-    // [ExportGroup("Simulation")]
-    // [Export]
-    // public bool StartSimulation { get => _startSimulation;
-    //     set
-    //     {
-    //         _startSimulation = value;
-    //         RunSimulation();
-    //     }} 
-    
-    // ======================================== BUTTONS SECTION END ========================================= //
-
-
-    private void ResetSimulation()
+    public static Farm GetDefaultFarm(int wtgCount = 121)
     {
-        // Add the point visualiser to the node tree if it does not already exist
-        PointVisualizer existingVisualizer = GetChild<PointVisualizer>(idx: 0);
-        if (existingVisualizer == null)
-        {
-            AddChild(_pointVisualizer);
-        }
-        
-        // Visualise the WTG and OSP positions
-        _pointVisualizer.ClearPoints();
-        _pointVisualizer.ClearLines();
-            
-        foreach(Vector2 wtgNode in WtgNodes)
-        {
-            _pointVisualizer.AddPoint(wtgNode, 50f, new Color(1, 0, 0));
-        }
-        foreach(Vector2 ospNode in OspNodes)
-        {
-            _pointVisualizer.AddPoint(ospNode, 100f, new Color(0, 1, 0));
-        }
-        
-        // Visualise the possible connections
-        ConnectionBuilder connectionBuilder = new(WtgNodes, OspNodes);
-        Connections connections = connectionBuilder.CalculatePossibleConnections();
-
-        foreach (Connection connection in connections.WtgConnections)
-        {
-            (Vector2, Vector2) line = (WtgNodes[connection.Node1], WtgNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 10.0f, new Color(0, 0, 1));
-        }
-        
-        foreach (Connection connection in connections.OspConnections)
-        {
-            (Vector2, Vector2) line = (WtgNodes[connection.Node1], OspNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 10.0f, new Color(0, 1, 1));
-        }
-
-    }
-    
-    
-    // https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/rpg2.12593
-    private static readonly Vector2[] WtgNodes =
-    [
+        // https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/rpg2.12593
+        Vector2[] wtgNodes = [
         new(9162.0f, 8866.0f),
         new(9751.0f, 8360.0f),
         new(10366.0f, 7749.0f),
@@ -205,7 +133,10 @@ public partial class Aco : Node
         new(644.0f, 992.0f)
     ];
 
-    private static readonly Vector2[] OspNodes = [new(2000.0f, 5000.0f), new(7000, 6000)];
+    Vector2[] ospNodes = [new(2000.0f, 5000.0f), new(7000, 6000)];
     
-    private static readonly Vector2[] AllNodes = WtgNodes.Concat(OspNodes).ToArray();
+    Vector2[] slicedWtgNodes = wtgNodes[..wtgCount]; 
+    
+    return new Farm(slicedWtgNodes, ospNodes);
+    }
 }

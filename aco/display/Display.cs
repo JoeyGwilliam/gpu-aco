@@ -15,16 +15,18 @@ public partial class PointVisualizer : Node2D
 	private List<float> _lineWidths = [];
 	private List<Color> _lineColours = [];
 
-	public void AddPoint(Vector2 point, float radius, Color color)
+	public void AddPoint(System.Numerics.Vector2 point, float radius, Color color)
 	{
-		_points.Add(point);
+		Vector2 godotPoint = new Vector2(point.X, point.Y);
+		_points.Add(godotPoint);
 		_pointRadii.Add(radius);
 		_pointColours.Add(color);
 		QueueRedraw();
 	}
-	public void AddLine((Vector2, Vector2) line, float lineWidth, Color color)
+	public void AddLine((System.Numerics.Vector2, System.Numerics.Vector2) line, float lineWidth, Color color)
 	{
-		_lines.Add(line);
+		(Vector2, Vector2) godotLine = (new Vector2(line.Item1.X, line.Item1.Y), new Vector2(line.Item2.X, line.Item2.Y));
+		_lines.Add(godotLine);
 		_lineWidths.Add(lineWidth);
 		_lineColours.Add(color);
 		QueueRedraw();
