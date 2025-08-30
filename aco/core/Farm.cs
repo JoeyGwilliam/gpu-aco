@@ -3,6 +3,12 @@ using System.Numerics;
 
 namespace gpuaco.aco.core;
 
+public enum NodeType
+{
+    Wtg,
+    Osp,
+}
+
 public struct Farm(Vector2[] wtgNodes, Vector2[] ospNodes)
 {
     public readonly Vector2[] WtgNodes = wtgNodes;
@@ -15,5 +21,14 @@ public struct Farm(Vector2[] wtgNodes, Vector2[] ospNodes)
     public readonly int GetOspNodeIndex(int ospIndex)
     {
         return ospIndex + WtgNodes.Length;
+    }
+
+    public readonly NodeType GetNodeType(int nodeIndex)
+    {
+        if (nodeIndex < WtgCount)
+        {
+            return NodeType.Wtg;
+        }
+        return NodeType.Osp;
     }
 }

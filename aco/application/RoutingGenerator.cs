@@ -5,18 +5,18 @@ using gpuaco.aco.core;
 
 namespace gpuaco.aco.application;
 
-public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleConnections)
+public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections)
 {
     private bool[] _connectedWtgs = new bool[farm.WtgCount];
 
-    public Connection[][] GenerateRouting()
+    public Connection[][] GenerateRouting(Pheromones pheromones)
     {
         List<Connection[]> routing = [];
 
         while (!AllWtgsConnected())
         {
             int wtgIndex = GetFurthestUnconnectedWtg();
-            Connection[] route = FindRouteToOsp(wtgIndex);
+            Connection[] route = FindRouteToOsp(wtgIndex, pheromones);
             routing.Add(route); 
         }
 
@@ -24,7 +24,7 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
         return routing.ToArray();
     }
     
-    private Connection[] FindRouteToOsp(int wtgIndex)
+    private Connection[] FindRouteToOsp(int wtgIndex, Pheromones pheromones)
     {
         Connection[] route = new Connection[farm.WtgCount];  // Could tour through every other WTG then hit an OSP
         int routeLength = 0;
@@ -37,37 +37,31 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
         {
             visitedWtgs[wtgIndex] = true;
             
-            // Get the connections this node can connect to
-            Connection[] possibleWtgConnections = GetPossibleWtgConnections(wtgIndex, visitedWtgs);
-            Connection[] possibleOspConnections = possiblePossibleConnections.OspConnectionsPerWtg[wtgIndex];
-            int possibleWtgCount = possibleWtgConnections.Length;
-            int possibleOspCount = possibleOspConnections.Length;
-            int possibleConnectionCount = possibleWtgCount + possibleOspCount;
-
+            // Get the connections this node can connect to, and the pheromones for each
+            (Connection[] validConnections, float[] possiblePheromones) = GetValidConnectionsAndPheromones(wtgIndex, visitedWtgs, pheromones);
+            
             // If visited all neighbours and there is no available OSP, backtrack until this is no longer the case
-            if (possibleConnectionCount == 0)
+            if (validConnections.Length == 0)
             {
                 backtrackCount++;
                 wtgIndex = route[routeLength - backtrackCount].Node1;
                 continue;
             }
-
-            // Otherwise, select a random one of the available connections
-            int randomIndex = random.Next(possibleConnectionCount );
+            
+            // Get the next node    
+            (int nextIndex, NodeType nodeType) = GetNextIndex(validConnections, possiblePheromones, random);
 
             // If it is a WTG, add it to the route and jump to it
-            if (randomIndex < possibleWtgCount)
+            if (nodeType == NodeType.Wtg)
             {
-                int nextWtgIndex = possibleWtgConnections[randomIndex].Node2;
-                route[routeLength++] = new Connection(wtgIndex, nextWtgIndex);
-                wtgIndex = nextWtgIndex;
+                route[routeLength++] = new Connection(wtgIndex, nextIndex);
+                wtgIndex = nextIndex;
             }
             
             // If it is an OSP, add it to the route and terminate
             else
             {
-                int ospIndex = possibleOspConnections[randomIndex - possibleWtgCount].Node2;
-                route[routeLength++] = new Connection(wtgIndex, ospIndex);
+                route[routeLength++] = new Connection(wtgIndex, nextIndex);
                 break;
             }
             
@@ -80,6 +74,31 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
         }
         
         return route[..routeLength];
+    }
+
+    private (int, NodeType) GetNextIndex(Connection[] validConnections, float[] possiblePheromones, Random random)
+    {
+        int randomIndex = WeightedRandomIndex(possiblePheromones, random);
+        int nextNode = validConnections[randomIndex].Node2;
+        return (nextNode, farm.GetNodeType(nextNode));
+    }
+    
+    public static int WeightedRandomIndex(float[] weights, Random random)
+    {
+        float total = weights.Sum();
+        float threshold = (float)(random.NextDouble() * total);
+
+        float cumulative = 0;
+        for (int i = 0; i < weights.Length; i++)
+        {
+            cumulative += weights[i];
+            if (threshold < cumulative)
+            {
+                return i;
+            }
+        }
+
+        return weights.Length - 1; // fallback
     }
 
     private bool AllWtgsConnected()
@@ -124,19 +143,38 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
         return furthestUnconnectedWtgIndex;
     }
 
-    private Connection[] GetPossibleWtgConnections(int wtgIndex, bool[] visitedWtgs)
+    private (Connection[], float[]) GetValidConnectionsAndPheromones(int wtgIndex, bool[] visitedWtgs, Pheromones pheromones)
     {
-        Connection[] possibleWtgConnections = possiblePossibleConnections.WtgConnectionsPerWtg[wtgIndex];
+        // Get unvisited WTGs this WTG can connect to
+        Connection[] possibleWtgConnections = possibleConnections.WtgConnectionsPerWtg[wtgIndex];
+        
         Connection[] unvisitedPossibleWtgConnections = new Connection[possibleWtgConnections.Length];
+        float[] wtgPheromones = new float[possibleWtgConnections.Length];
 
         int unvisitedPossibleWtgConnectionCount = 0;
         for (int i = 0; i < possibleWtgConnections.Length; i++)
         {
             int nextNode = possibleWtgConnections[i].Node2;
             if (visitedWtgs[nextNode]) {continue;}
-            unvisitedPossibleWtgConnections[unvisitedPossibleWtgConnectionCount++] = possibleWtgConnections[i];
-        }
+            
+            unvisitedPossibleWtgConnections[unvisitedPossibleWtgConnectionCount] = possibleWtgConnections[i];
+            wtgPheromones[unvisitedPossibleWtgConnectionCount] = pheromones.WtgConnectionPheromonesPerWtg[wtgIndex][i];
+            
+            unvisitedPossibleWtgConnectionCount++;
 
-        return unvisitedPossibleWtgConnections[..unvisitedPossibleWtgConnectionCount];
+        }
+        
+        unvisitedPossibleWtgConnections = unvisitedPossibleWtgConnections[..unvisitedPossibleWtgConnectionCount];
+        wtgPheromones = wtgPheromones[..unvisitedPossibleWtgConnectionCount];
+
+        // Get OSPs this WTG can connect to
+        Connection[] possibleOspConnections = possibleConnections.OspConnectionsPerWtg[wtgIndex];
+        float[] ospPheromones = pheromones.OspConnectionPheromonesPerWtg[wtgIndex];
+
+        // Combine
+        Connection[] combinedConnections = unvisitedPossibleWtgConnections.Concat(possibleOspConnections).ToArray();
+        float[] combinedPheromones = wtgPheromones.Concat(ospPheromones).ToArray();
+
+        return (combinedConnections, combinedPheromones);
     }
 }

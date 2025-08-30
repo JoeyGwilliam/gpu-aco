@@ -10,8 +10,7 @@ public readonly struct PossibleConnections(Connection[][] wtgConnectionsPerWtg, 
 {
     public readonly Connection[][] WtgConnectionsPerWtg = wtgConnectionsPerWtg;
     public readonly Connection[][] OspConnectionsPerWtg = ospConnectionsPerWtg;
-
-
+    
 
     public Connection[] AllConnections()
     {

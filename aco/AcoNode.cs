@@ -67,33 +67,25 @@ public partial class AcoNode : Node
         
         // Visualise the possible connections
         PossibleConnectionBuilder possibleConnectionBuilder = new(farm);
-        PossibleConnections possiblePossibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
+        PossibleConnections possibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
 
-        foreach (Connection connection in ConnectionUtils.FlattenConnections(possiblePossibleConnections.WtgConnectionsPerWtg))
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(possibleConnections.WtgConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
-        foreach (Connection connection in ConnectionUtils.FlattenConnections(possiblePossibleConnections.OspConnectionsPerWtg))
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(possibleConnections.OspConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
         // Generate a random routing
-        RoutingGenerator routingGenerator = new RoutingGenerator(farm, possiblePossibleConnections);
-        Connection[][] routing = routingGenerator.GenerateRouting();
-
-        foreach (Connection[] route in routing)
-        {
-            DrawRoute(farm, route);
-        }
-
-        Connection[] flatRouting = ConnectionUtils.FlattenConnections(routing);
-        RoutingScorer scorer = new RoutingScorer();
-        float routingScore = scorer.ScoreRouting(farm, flatRouting);
-        GD.Print(routingScore);
+        RoutingOptimiser routingOptimiser = new RoutingOptimiser(farm, possibleConnections);
+        Connection[] routing = routingOptimiser.GenerateOptimalCableRouting();
+        DrawRoute(farm, routing);
+        
         
     }
 
