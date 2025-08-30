@@ -26,7 +26,7 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
     
     private Connection[] FindRouteToOsp(int wtgIndex)
     {
-        Connection[] route = new Connection[farm.WtgCount * 10];  // Could tour through every other WTG then hit an OSP
+        Connection[] route = new Connection[farm.WtgCount];  // Could tour through every other WTG then hit an OSP
         int routeLength = 0;
         int backtrackCount = 0;
         Random random = new Random();
@@ -37,13 +37,14 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
         {
             visitedWtgs[wtgIndex] = true;
             
+            // Get the connections this node can connect to
             Connection[] possibleWtgConnections = GetPossibleWtgConnections(wtgIndex, visitedWtgs);
             Connection[] possibleOspConnections = possiblePossibleConnections.OspConnectionsPerWtg[wtgIndex];
             int possibleWtgCount = possibleWtgConnections.Length;
             int possibleOspCount = possibleOspConnections.Length;
             int possibleConnectionCount = possibleWtgCount + possibleOspCount;
 
-            // If visited all neighbours + no available OSP, backtrack
+            // If visited all neighbours and there is no available OSP, backtrack until this is no longer the case
             if (possibleConnectionCount == 0)
             {
                 backtrackCount++;
@@ -54,29 +55,28 @@ public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleCon
             // Otherwise, select a random one of the available connections
             int randomIndex = random.Next(possibleConnectionCount );
 
+            // If it is a WTG, add it to the route and jump to it
             if (randomIndex < possibleWtgCount)
             {
                 int nextWtgIndex = possibleWtgConnections[randomIndex].Node2;
                 route[routeLength++] = new Connection(wtgIndex, nextWtgIndex);
                 wtgIndex = nextWtgIndex;
             }
+            
+            // If it is an OSP, add it to the route and terminate
             else
             {
                 int ospIndex = possibleOspConnections[randomIndex - possibleWtgCount].Node2;
                 route[routeLength++] = new Connection(wtgIndex, ospIndex);
                 break;
             }
+            
         }
 
         // Mark the route as visited
         for (int i = 0; i < farm.WtgCount; i++)
         {
             if (visitedWtgs[i]) _connectedWtgs[i] = true;
-        }
-        
-        if (routeLength == 0)
-        {
-            throw new Exception("Empty route found??");
         }
         
         return route[..routeLength];
