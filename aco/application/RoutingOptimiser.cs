@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using Godot;
 using gpuaco.aco.core;
 
 namespace gpuaco.aco.application;
@@ -7,9 +8,9 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 {
     private readonly RoutingCostCalculator _routingCostCalculator = new();
     
-    private static readonly int AntsPerIteration = 10;
+    private static readonly int AntsPerIteration = 100;
     private static readonly float PheromoneEvaporationRate = 0.001f;
-    private static readonly float PheromoneSuccessMultiplier = 1.1f;
+    private static readonly float PheromoneSuccessMultiplier = 1.01f;
     
     private Pheromones _pheromones = GenerateStartingPheromones(farm, possibleConnections);
     
@@ -18,7 +19,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         (Connection[][] routings, float[] costs) = GenerateAndCostRoutings(_pheromones, AntsPerIteration);
         (Connection[] bestRouting, float bestCost) = GetBestRoutingAndCost(routings, costs);
         UpdatePheromones(ref _pheromones, bestRouting, bestCost);
-        
+        GD.Print(bestCost);
         return bestRouting;
     }
 

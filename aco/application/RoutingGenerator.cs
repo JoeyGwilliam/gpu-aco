@@ -1,13 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Godot;
 using gpuaco.aco.core;
+using Vector2 = System.Numerics.Vector2;
 
 namespace gpuaco.aco.application;
 
 public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections)
 {
     private bool[] _connectedWtgs = new bool[farm.WtgCount];
+
+    private const float ExploratoryExponent = 1.5f;
+    private const float PheromoneExponent = 0.5f;
 
     public Connection[][] GenerateRouting(Pheromones pheromones)
     {
@@ -76,11 +81,60 @@ public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections
         return route[..routeLength];
     }
 
-    private (int, NodeType) GetNextIndex(Connection[] validConnections, float[] possiblePheromones, Random random)
+    private (int, NodeType) GetNextIndex(Connection[] validConnections, float[] pheromones, Random random)
     {
-        int randomIndex = WeightedRandomIndex(possiblePheromones, random);
+        float[] connectionDistanceWeighting = GetConnectionDistanceWeighting(validConnections);
+        float[] pheromoneWeighting = GetPheromoneWeighting(pheromones);
+        
+        float connectionDistanceWeightingSum = connectionDistanceWeighting.Sum();
+        float pheromoneWeightingSum = pheromoneWeighting.Sum();
+        
+        float[] weighting = new float[pheromones.Length];
+
+        for (int i = 0; i < pheromones.Length; i++)
+        {
+            float numerator = connectionDistanceWeighting[i] + pheromoneWeighting[i];
+            float denominator = connectionDistanceWeightingSum + pheromoneWeightingSum;
+            weighting[i] = numerator / denominator;
+        }
+        
+        int randomIndex = WeightedRandomIndex(weighting, random);
         int nextNode = validConnections[randomIndex].Node2;
+        
         return (nextNode, farm.GetNodeType(nextNode));
+    }
+
+    public float[] GetPheromoneWeighting(float[] pheromones)
+    {
+        float[] pheromoneWeights = new float[pheromones.Length];
+
+        for (int i = 0; i < pheromones.Length; i++)
+        {
+            pheromoneWeights[i] = Mathf.Pow(pheromones[i], PheromoneExponent);
+        }
+        
+        return pheromoneWeights;
+    }
+    
+    private float[] GetConnectionDistanceWeighting(Connection[] connections)
+    {
+        float[] connectionDistancesReciprocals = new float[connections.Length];
+
+        for (int i = 0; i < connections.Length; i++)
+        {
+            Vector2 offset = farm.AllNodes[connections[i].Node1] - farm.AllNodes[connections[i].Node2];
+            connectionDistancesReciprocals[i] = 1 / offset.Length();
+        }
+
+        float reciprocalSum = connectionDistancesReciprocals.Sum();
+        
+        for (int i = 0; i < connections.Length; i++)
+        {
+            connectionDistancesReciprocals[i] /= reciprocalSum;
+            connectionDistancesReciprocals[i] = Mathf.Pow(connectionDistancesReciprocals[i], ExploratoryExponent);
+        }
+
+        return connectionDistancesReciprocals;
     }
     
     public static int WeightedRandomIndex(float[] weights, Random random)
