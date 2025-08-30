@@ -67,20 +67,35 @@ public partial class AcoNode : Node
         
         // Visualise the possible connections
         PossibleConnectionBuilder possibleConnectionBuilder = new(farm);
-        Connections connections = possibleConnectionBuilder.CalculatePossibleConnections();
+        Connections possibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
 
-        foreach (Connection connection in connections.FlattenConnections(connections.WtgConnectionsPerWtg))
+        foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.WtgConnectionsPerWtg))
         {
             (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.WtgNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 10.0f, new Color(0, 0, 1));
         }
         
-        foreach (Connection connection in connections.FlattenConnections(connections.OspConnectionsPerWtg))
+        foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.OspConnectionsPerWtg))
         {
             (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.OspNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 10.0f, new Color(0, 1, 1));
         }
+        
+        // Generate a random route
+        RouteFinder routeFinder = new RouteFinder(farm, possibleConnections);
+        Connection[] randomRoute = routeFinder.FindRouteToOsp(50);
 
+        for (int i = 0; i < randomRoute.Length - 1; i++)
+        {
+            Connection connection = randomRoute[i];
+            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.WtgNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 30.0f, new Color(1, 1, 1));
+        }
+        
+        Connection lastConnection = randomRoute[^1];
+        (System.Numerics.Vector2, System.Numerics.Vector2) lastLine = (farm.WtgNodes[lastConnection.Node1], farm.OspNodes[lastConnection.Node2]);
+        _pointVisualizer.AddLine(lastLine, 30.0f, new Color(1, 1, 1));
+        
     }
     
 }
