@@ -14,12 +14,12 @@ public class PossibleConnectionBuilder(Farm farm)
     /// <summary>
     /// Gets the possible connections between nodes.
     /// </summary>
-    public Connections CalculatePossibleConnections()
+    public PossibleConnections CalculatePossibleConnections()
     {
         Connection[][] wtgConnectionsPerWtg = GetWtgConnectionsPerWtg();
         Connection[][] ospConnectionsPerWtg = GetOspConnectionsPerWtg();
         
-        return new Connections(wtgConnectionsPerWtg, ospConnectionsPerWtg);
+        return new PossibleConnections(wtgConnectionsPerWtg, ospConnectionsPerWtg);
     }
 
     private Connection[][] GetWtgConnectionsPerWtg()

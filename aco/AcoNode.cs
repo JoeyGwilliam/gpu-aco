@@ -1,11 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using gpuaco.aco.application;
 using gpuaco.aco.core;
 using gpuaco.aco.persistence;
 using gpuaco.display;
+using Vector2 = System.Numerics.Vector2;
 
 namespace gpuaco.aco;
 
@@ -58,40 +56,44 @@ public partial class AcoNode : Node
         _pointVisualizer.ClearPoints();
         _pointVisualizer.ClearLines();
             
-        foreach(System.Numerics.Vector2 wtgNode in farm.WtgNodes)
+        foreach(Vector2 wtgNode in farm.WtgNodes)
         {
             _pointVisualizer.AddPoint(wtgNode, 50f, new Color(1, 0, 0));
         }
-        foreach(System.Numerics.Vector2 ospNode in farm.OspNodes)
+        foreach(Vector2 ospNode in farm.OspNodes)
         {
             _pointVisualizer.AddPoint(ospNode, 100f, new Color(0, 1, 0));
         }
         
         // Visualise the possible connections
         PossibleConnectionBuilder possibleConnectionBuilder = new(farm);
-        Connections possibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
+        PossibleConnections possiblePossibleConnections = possibleConnectionBuilder.CalculatePossibleConnections();
 
-        foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.WtgConnectionsPerWtg))
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(possiblePossibleConnections.WtgConnectionsPerWtg))
         {
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
-        foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.OspConnectionsPerWtg))
+        foreach (Connection connection in ConnectionUtils.FlattenConnections(possiblePossibleConnections.OspConnectionsPerWtg))
         {
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
         // Generate a random routing
-        RouteFinder routeFinder = new RouteFinder(farm, possibleConnections);
-        
-        while (!routeFinder.AllWtgsConnected())
+        RouteFinder routeFinder = new RouteFinder(farm, possiblePossibleConnections);
+        Connection[][] routing = routeFinder.GenerateRouting();
+
+        foreach (Connection[] route in routing)
         {
-            int wtgIndex = routeFinder.GetFurthestUnconnectedWtg();
-            Connection[] route = routeFinder.FindRouteToOsp(wtgIndex);
             DrawRoute(farm, route);
         }
+
+        Connection[] flatRouting = ConnectionUtils.FlattenConnections(routing);
+        ConnectionsScorer scorer = new ConnectionsScorer();
+        float routingScore = scorer.ScoreConnections(farm, flatRouting);
+        GD.Print(routingScore);
         
     }
 
@@ -99,7 +101,7 @@ public partial class AcoNode : Node
     {
         foreach (var connection in route)
         {
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
             _pointVisualizer.AddLine(line, 50.0f, new Color(0, 0, 1));
         }
     }

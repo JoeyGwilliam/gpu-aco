@@ -1,16 +1,31 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using gpuaco.aco.core;
 
 namespace gpuaco.aco.application;
 
-public class RouteFinder(Farm farm, Connections possibleConnections)
+public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnections)
 {
     public bool[] ConnectedWtgs = new bool[farm.WtgCount];
 
     public bool AllWtgsConnected()
     {
         return ConnectedWtgs.All(f => f);
+    }
+
+    public Connection[][] GenerateRouting()
+    {
+        List<Connection[]> routing = [];
+
+        while (!AllWtgsConnected())
+        {
+            int wtgIndex = GetFurthestUnconnectedWtg();
+            Connection[] route = FindRouteToOsp(wtgIndex);
+            routing.Add(route); 
+        }
+
+        return routing.ToArray();
     }
     
     public Connection[] FindRouteToOsp(int wtgIndex)
@@ -27,7 +42,7 @@ public class RouteFinder(Farm farm, Connections possibleConnections)
             visitedWtgs[wtgIndex] = true;
             
             Connection[] possibleWtgConnections = GetPossibleWtgConnections(wtgIndex, visitedWtgs);
-            Connection[] possibleOspConnections = possibleConnections.OspConnectionsPerWtg[wtgIndex];
+            Connection[] possibleOspConnections = possiblePossibleConnections.OspConnectionsPerWtg[wtgIndex];
             int possibleWtgCount = possibleWtgConnections.Length;
             int possibleOspCount = possibleOspConnections.Length;
             int possibleConnectionCount = possibleWtgCount + possibleOspCount;
@@ -110,7 +125,7 @@ public class RouteFinder(Farm farm, Connections possibleConnections)
 
     private Connection[] GetPossibleWtgConnections(int wtgIndex, bool[] visitedWtgs)
     {
-        Connection[] possibleWtgConnections = possibleConnections.WtgConnectionsPerWtg[wtgIndex];
+        Connection[] possibleWtgConnections = possiblePossibleConnections.WtgConnectionsPerWtg[wtgIndex];
         Connection[] unvisitedPossibleWtgConnections = new Connection[possibleWtgConnections.Length];
 
         int unvisitedPossibleWtgConnectionCount = 0;
