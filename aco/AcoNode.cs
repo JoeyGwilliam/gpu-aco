@@ -82,8 +82,8 @@ public partial class AcoNode : Node
         }
         
         // Generate a random routing
-        RouteFinder routeFinder = new RouteFinder(farm, possiblePossibleConnections);
-        Connection[][] routing = routeFinder.GenerateRouting();
+        RoutingGenerator routingGenerator = new RoutingGenerator(farm, possiblePossibleConnections);
+        Connection[][] routing = routingGenerator.GenerateRouting();
 
         foreach (Connection[] route in routing)
         {
@@ -91,8 +91,8 @@ public partial class AcoNode : Node
         }
 
         Connection[] flatRouting = ConnectionUtils.FlattenConnections(routing);
-        ConnectionsScorer scorer = new ConnectionsScorer();
-        float routingScore = scorer.ScoreConnections(farm, flatRouting);
+        RoutingScorer scorer = new RoutingScorer();
+        float routingScore = scorer.ScoreRouting(farm, flatRouting);
         GD.Print(routingScore);
         
     }

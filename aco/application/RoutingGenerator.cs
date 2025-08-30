@@ -5,14 +5,9 @@ using gpuaco.aco.core;
 
 namespace gpuaco.aco.application;
 
-public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnections)
+public class RoutingGenerator(Farm farm, PossibleConnections possiblePossibleConnections)
 {
-    public bool[] ConnectedWtgs = new bool[farm.WtgCount];
-
-    public bool AllWtgsConnected()
-    {
-        return ConnectedWtgs.All(f => f);
-    }
+    private bool[] _connectedWtgs = new bool[farm.WtgCount];
 
     public Connection[][] GenerateRouting()
     {
@@ -25,10 +20,11 @@ public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnecti
             routing.Add(route); 
         }
 
+        ClearConnectedWtgs();
         return routing.ToArray();
     }
     
-    public Connection[] FindRouteToOsp(int wtgIndex)
+    private Connection[] FindRouteToOsp(int wtgIndex)
     {
         Connection[] route = new Connection[farm.WtgCount * 10];  // Could tour through every other WTG then hit an OSP
         int routeLength = 0;
@@ -37,7 +33,7 @@ public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnecti
 
         bool[] visitedWtgs = new bool[farm.WtgCount];
         
-        while (!ConnectedWtgs[wtgIndex])
+        while (!_connectedWtgs[wtgIndex])
         {
             visitedWtgs[wtgIndex] = true;
             
@@ -75,7 +71,7 @@ public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnecti
         // Mark the route as visited
         for (int i = 0; i < farm.WtgCount; i++)
         {
-            if (visitedWtgs[i]) ConnectedWtgs[i] = true;
+            if (visitedWtgs[i]) _connectedWtgs[i] = true;
         }
         
         if (routeLength == 0)
@@ -86,9 +82,14 @@ public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnecti
         return route[..routeLength];
     }
 
+    private bool AllWtgsConnected()
+    {
+        return _connectedWtgs.All(f => f);
+    }
+    
     public void ClearConnectedWtgs()
     {
-        ConnectedWtgs = new bool[farm.WtgCount];
+        _connectedWtgs = new bool[farm.WtgCount];
     }
 
     public int GetFurthestUnconnectedWtg()
@@ -103,7 +104,7 @@ public class RouteFinder(Farm farm, PossibleConnections possiblePossibleConnecti
 
         for (int wtgIndex = 0; wtgIndex < farm.WtgCount; wtgIndex++)
         {
-            if (ConnectedWtgs[wtgIndex]) {continue;}
+            if (_connectedWtgs[wtgIndex]) {continue;}
 
             float unconnectedWtgDistance = -1;
             for (int ospIndex = 0; ospIndex < farm.OspCount; ospIndex++)

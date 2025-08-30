@@ -2,9 +2,9 @@
 
 namespace gpuaco.aco.application;
 
-public class ConnectionsScorer
+public class RoutingScorer
 {
-    public float ScoreConnections(Farm farm, Connection[] connections)
+    public float ScoreRouting(Farm farm, Connection[] connections)
     {
         float totalLength = 0;
 
