@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using gpuaco.aco.application;
@@ -71,31 +73,35 @@ public partial class AcoNode : Node
 
         foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.WtgConnectionsPerWtg))
         {
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.WtgNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 10.0f, new Color(0, 0, 1));
+            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
         foreach (Connection connection in possibleConnections.FlattenConnections(possibleConnections.OspConnectionsPerWtg))
         {
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.OspNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 10.0f, new Color(0, 1, 1));
+            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
         }
         
-        // Generate a random route
+        // Generate a random routing
         RouteFinder routeFinder = new RouteFinder(farm, possibleConnections);
-        Connection[] randomRoute = routeFinder.FindRouteToOsp(50);
-
-        for (int i = 0; i < randomRoute.Length - 1; i++)
+        
+        while (!routeFinder.AllWtgsConnected())
         {
-            Connection connection = randomRoute[i];
-            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.WtgNodes[connection.Node1], farm.WtgNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 30.0f, new Color(1, 1, 1));
+            int wtgIndex = routeFinder.GetFurthestUnconnectedWtg();
+            Connection[] route = routeFinder.FindRouteToOsp(wtgIndex);
+            DrawRoute(farm, route);
         }
         
-        Connection lastConnection = randomRoute[^1];
-        (System.Numerics.Vector2, System.Numerics.Vector2) lastLine = (farm.WtgNodes[lastConnection.Node1], farm.OspNodes[lastConnection.Node2]);
-        _pointVisualizer.AddLine(lastLine, 30.0f, new Color(1, 1, 1));
-        
+    }
+
+    private void DrawRoute(Farm farm, Connection[] route)
+    {
+        foreach (var connection in route)
+        {
+            (System.Numerics.Vector2, System.Numerics.Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+            _pointVisualizer.AddLine(line, 50.0f, new Color(0, 0, 1));
+        }
     }
     
 }

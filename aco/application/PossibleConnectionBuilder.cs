@@ -38,7 +38,7 @@ public class PossibleConnectionBuilder(Farm farm)
     {
         Connection[] wtgConnections = new Connection[WtgsToConsider];
 
-        Vector2 wtgNode = farm.WtgNodes[wtgIndex];
+        Vector2 wtgNode = farm.AllNodes[wtgIndex];
         int[] closestWtgIndices = GetClosestWtgIndices(wtgNode);
         
         for (int i = 0; i < WtgsToConsider; i++)
@@ -63,7 +63,7 @@ public class PossibleConnectionBuilder(Farm farm)
 
     private Connection[] GetOspConnections(int wtgIndex)
     {
-        Vector2 wtgNode = farm.WtgNodes[wtgIndex];
+        Vector2 wtgNode = farm.AllNodes[wtgIndex];
         
         int[] validOspIndices = GetValidOspIndices(wtgNode);
         int validConnectionCount = validOspIndices.Length;
@@ -103,11 +103,12 @@ public class PossibleConnectionBuilder(Farm farm)
 
         for (int i = 0; i < farm.OspCount; i++)
         {
-            Vector2 ospNode = farm.OspNodes[i];
+            int ospNodeIndex = farm.GetOspNodeIndex(i);
+            Vector2 ospNode = farm.AllNodes[ospNodeIndex];
             float distance = (node - ospNode).Length();
             if (distance < MaxOspConnectionLength)
             {
-                tempIndices[validConnectionCount++] = i;
+                tempIndices[validConnectionCount++] = farm.GetOspNodeIndex(i);
             }
         }
 

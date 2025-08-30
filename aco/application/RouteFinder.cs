@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Linq;
-using Godot;
 using gpuaco.aco.core;
 
 namespace gpuaco.aco.application;
@@ -8,6 +7,11 @@ namespace gpuaco.aco.application;
 public class RouteFinder(Farm farm, Connections possibleConnections)
 {
     public bool[] ConnectedWtgs = new bool[farm.WtgCount];
+
+    public bool AllWtgsConnected()
+    {
+        return ConnectedWtgs.All(f => f);
+    }
     
     public Connection[] FindRouteToOsp(int wtgIndex)
     {
@@ -59,12 +63,49 @@ public class RouteFinder(Farm farm, Connections possibleConnections)
             if (visitedWtgs[i]) ConnectedWtgs[i] = true;
         }
         
+        if (routeLength == 0)
+        {
+            throw new Exception("Empty route found??");
+        }
+        
         return route[..routeLength];
     }
 
     public void ClearConnectedWtgs()
     {
         ConnectedWtgs = new bool[farm.WtgCount];
+    }
+
+    public int GetFurthestUnconnectedWtg()
+    {
+        if (AllWtgsConnected())
+        {
+            throw new Exception("All wtgs connected.");
+        }
+        
+        int furthestUnconnectedWtgIndex = 0;
+        float furthestUnconnectedWtgDistance = -1;
+
+        for (int wtgIndex = 0; wtgIndex < farm.WtgCount; wtgIndex++)
+        {
+            if (ConnectedWtgs[wtgIndex]) {continue;}
+
+            float unconnectedWtgDistance = -1;
+            for (int ospIndex = 0; ospIndex < farm.OspCount; ospIndex++)
+            {
+                int ospNodeIndex = farm.GetOspNodeIndex(ospIndex);
+                float distanceToOsp = (farm.AllNodes[wtgIndex] - farm.AllNodes[ospNodeIndex]).Length();
+                unconnectedWtgDistance = Math.Max(distanceToOsp, unconnectedWtgDistance);
+            }
+
+            if (unconnectedWtgDistance > furthestUnconnectedWtgDistance)
+            {
+                furthestUnconnectedWtgIndex = wtgIndex;
+                furthestUnconnectedWtgDistance = unconnectedWtgDistance;
+            }
+        }
+
+        return furthestUnconnectedWtgIndex;
     }
 
     private Connection[] GetPossibleWtgConnections(int wtgIndex, bool[] visitedWtgs)

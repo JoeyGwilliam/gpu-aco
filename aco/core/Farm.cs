@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Linq;
+using System.Numerics;
 
 namespace gpuaco.aco.core;
 
@@ -6,6 +7,13 @@ public struct Farm(Vector2[] wtgNodes, Vector2[] ospNodes)
 {
     public readonly Vector2[] WtgNodes = wtgNodes;
     public readonly Vector2[] OspNodes = ospNodes;
+    public readonly Vector2[] AllNodes = wtgNodes.Concat(ospNodes).ToArray();
     public readonly int WtgCount = wtgNodes.Length;
     public readonly int OspCount = ospNodes.Length;
+    public readonly int NodeCount = wtgNodes.Length + ospNodes.Length;
+    
+    public readonly int GetOspNodeIndex(int ospIndex)
+    {
+        return ospIndex + WtgNodes.Length;
+    }
 }
