@@ -1,11 +1,12 @@
-﻿using System.Numerics;
+﻿using Godot;
 using gpuaco.aco.core;
+using Vector2 = System.Numerics.Vector2;
 
 namespace gpuaco.aco.persistence;
 
 public static class DefaultFarm
 {
-    public static Farm GetDefaultFarm(int wtgCount = 121)
+    public static Farm GetDefaultFarm(int wtgCount = 122)
     {
         // https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/rpg2.12593
         Vector2[] wtgNodes = [

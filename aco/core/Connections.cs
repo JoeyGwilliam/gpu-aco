@@ -1,28 +1,16 @@
 ﻿namespace gpuaco.aco.core;
 
-public struct Connection
+public struct Connection(int node1, int node2)
 {
-    public readonly int Node1;
-    public readonly int Node2;
-
-    public Connection(int node1, int node2)
-    {
-        Node1 = node1;
-        Node2 = node2;
-    }
+    public readonly int Node1 = node1;
+    public readonly int Node2 = node2;
 }
 
-public struct Connections
+public struct Connections(Connection[][] wtgConnectionsPerWtg, Connection[][] ospConnectionsPerWtg)
 {
-    public readonly Connection[][] WtgConnectionsPerWtg;
-    public readonly Connection[][] OspConnectionsPerWtg;
+    public readonly Connection[][] WtgConnectionsPerWtg = wtgConnectionsPerWtg;
+    public readonly Connection[][] OspConnectionsPerWtg = ospConnectionsPerWtg;
 
-    public Connections(Connection[][] wtgConnectionsPerWtg, Connection[][] ospConnectionsPerWtg)
-    {
-        WtgConnectionsPerWtg = wtgConnectionsPerWtg;
-        OspConnectionsPerWtg = ospConnectionsPerWtg;
-    }
-    
     public Connection[] FlattenConnections(Connection[][] jaggedConnections)
     {
         int totalLength = 0;
