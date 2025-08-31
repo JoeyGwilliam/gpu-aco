@@ -14,11 +14,15 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     
     private static readonly int AntsPerIteration = 100;
     private static readonly int AntsPerSubIteration = 10;
-    private static readonly float PheromoneEvaporationRate = 0.01f;
-    private static readonly float PheromoneSuccessMultiplier = 2.00f;
     
+    private static readonly int SubProblemRouteCount = 4;
+    
+    private static readonly float PheromoneEvaporationRate = 0.01f;
+    private static readonly float PheromoneSuccessMultiplier = 0.1f;
     private static readonly float PheromoneMin = 0.0001f;
     private static readonly float PheromoneMax = 3.0f;
+    private static readonly float PheromoneDeltaMin = 0.001f;
+    private static readonly float PheromoneDeltaMax = 0.2f;
     
     private Pheromones _pheromones = GenerateStartingPheromones(farm, possibleConnections);
     public Connection[] OverallBestRouting = [];
@@ -48,10 +52,18 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         // Every single route has at least 1 re-calculation
         for (int routeIndex = 0; routeIndex < routingToImprove.Length - 1; routeIndex++)
         {
-            // Remove this and another route from the routing
-            int otherRouteIndex = GetOtherRouteIndex(routeIndex, routingToImprove, routeMidpoints, random);
-            Connection[][] routingToRemove = [routingToImprove[routeIndex], routingToImprove[otherRouteIndex]];
+            // Remove this and another route from the routing   
+            int subProblemSize = Math.Min(SubProblemRouteCount, routingToImprove.Length - 1);
+            
+            Connection[][] routingToRemove = new Connection[subProblemSize][];
+            routingToRemove[0] = routingToImprove[routeIndex];
         
+            int[] otherRouteIndices = GetOtherRouteIndices(routeIndex, routingToImprove, routeMidpoints, subProblemSize - 1, random);
+            for (int i = 0; i < otherRouteIndices.Length; i++)
+            {
+                routingToRemove[i + 1] = routingToImprove[otherRouteIndices[i]];
+            }
+            
             // Generate a new routing filling in the new gaps
             (Connection[][][] subRoutings, float[] subCosts) = GenerateAndCostRoutings(_pheromones, AntsPerSubIteration, bestRouting, routingToRemove);
             (Connection[][] bestSubRouting, float bestSubCost) = GetBestRoutingAndCost(subRoutings, subCosts);
@@ -82,31 +94,39 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         LastBestCost = bestCost;
     }
 
-    private int GetOtherRouteIndex(int routeIndex, Connection[][] routing, Vector2[] routeMidpoints, Random random)
+    private int[] GetOtherRouteIndices(int routeIndex, Connection[][] routing, Vector2[] routeMidpoints, int count, Random random)
     {
         if (routing.Length != routeMidpoints.Length)
             throw new ArgumentException("routeMidpoints length must match routing length");
 
+        if (count > routing.Length - 1)
+            throw new ArgumentException("Count is larger than the number of available routes");
+
         float[] weights = new float[routing.Length];
-        
+    
         for (int i = 0; i < routing.Length; i++)
         {
             if (i == routeIndex)
             {
                 weights[i] = 0; 
-                
             }
             else
             {
                 Vector2 offset = routeMidpoints[i] - routeMidpoints[routeIndex];
-                weights[i] = 1 / (offset.Length() + 0.01f);
+                weights[i] = 1f / (offset.LengthSquared() + 0.01f);
             }
         }
-        
-        int otherRoutingIndex = RandomUtils.WeightedRandomIndex(weights, random);
-        
-        return otherRoutingIndex;
-        
+
+        int[] indices = new int[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            int chosen = RandomUtils.WeightedRandomIndex(weights, random);
+            indices[i] = chosen;
+            weights[chosen] = 0f; // prevent re-selection
+        }
+
+        return indices;
     }
 
     private Vector2 GetRouteMidpoint(Connection[] route)
@@ -142,22 +162,15 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
         Connection[][]? routing = null, Connection[][]? routingToRemove = null)
     {
-        (Connection[][], float)[] results = new (Connection[][], float)[count];
-
-        Parallel.For((long)0, count, i =>
-        {
-            results[i] = GenerateAndCostSingleRouting(pheromones, routing, routingToRemove);
-        });
-
-        // Split into two arrays
         Connection[][][] routings = new Connection[count][][];
         float[] costs = new float[count];
 
-        for (int i = 0; i < count; i++)
+        Parallel.For(0, count, i =>
         {
-            routings[i] = results[i].Item1;
-            costs[i] = results[i].Item2;
-        }
+            (Connection[][] routingResult, float cost) = GenerateAndCostSingleRouting(pheromones, routing, routingToRemove);
+            routings[i] = routingResult;
+            costs[i] = cost;
+        });
 
         return (routings, costs);
     }
@@ -178,6 +191,10 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 
     private void UpdatePheromones(ref Pheromones pheromones, Connection[] bestRouting, float bestCostOverAverageCost)
     {
+        float deltaPheromone = PheromoneSuccessMultiplier / bestCostOverAverageCost;
+        deltaPheromone = Mathf.Clamp(deltaPheromone, PheromoneDeltaMin, PheromoneDeltaMax);
+        GD.Print("Delta ", deltaPheromone, " ", PheromoneSuccessMultiplier / bestCostOverAverageCost);
+        
         // Boost all pheromones in route
         foreach (Connection connection in bestRouting)
         {
@@ -192,7 +209,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection wtgConnection = wtgConnections[i];
                 if (wtgConnection.Node2 == connection.Node2)
                 {
-                    wtgPheromones[i] *= PheromoneSuccessMultiplier / bestCostOverAverageCost;
+                    wtgPheromones[i] += deltaPheromone;
                     break;
                 }
             }
@@ -205,7 +222,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection ospConnection = ospConnections[i];
                 if (ospConnection.Node2 == connection.Node2)
                 {
-                    ospPheromones[i] *= PheromoneSuccessMultiplier / bestCostOverAverageCost;
+                    ospPheromones[i] += deltaPheromone;
                     break;
                 }
             }

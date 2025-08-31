@@ -43,7 +43,7 @@ public partial class AcoNode : Node
     // ======================================== BUTTONS SECTION END ========================================= //
 
     // Get a farm
-    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm(20);
+    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm();
     
     private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
     private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
@@ -86,7 +86,7 @@ public partial class AcoNode : Node
         DrawFarm(offset);
         DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset);
         
-        GD.Print(_routingOptimiser.OverallBestCost, _routingOptimiser.LastBestCost); // TODO - draw to screen
+        GD.Print(_routingOptimiser.OverallBestCost, " ", _routingOptimiser.LastBestCost); // TODO - draw to screen
     }
 
     private void ClearDrawing()
