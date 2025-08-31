@@ -3,13 +3,13 @@ using System.Linq;
 using System.Numerics;
 using gpuaco.aco.core;
 
-namespace gpuaco.aco.application;
+namespace gpuaco.aco.application.routing;
 
 
 public class PossibleConnectionBuilder(Farm farm)
 {
-    private static readonly int WtgsToConsider = 4;  // Only consider the closest N WTGs for each WTG
-    private static readonly int MaxOspConnectionLength = 2000;  // Only consider OSP connections below this length
+    private static readonly int WtgsToConsider = 8;  // Only consider the closest N WTGs for each WTG
+    private static readonly int MaxOspConnectionLength = 1000000;  // Only consider OSP connections below this length
     
     /// <summary>
     /// Gets the possible connections between nodes.

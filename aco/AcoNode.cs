@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Godot;
 using gpuaco.aco.application;
+using gpuaco.aco.application.cost;
+using gpuaco.aco.application.routing;
 using gpuaco.aco.core;
 using gpuaco.aco.persistence;
 using gpuaco.display;
@@ -41,7 +43,7 @@ public partial class AcoNode : Node
     // ======================================== BUTTONS SECTION END ========================================= //
 
     // Get a farm
-    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm();
+    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm(20);
     
     private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
     private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
@@ -76,9 +78,15 @@ public partial class AcoNode : Node
     private void UpdateDrawing()
     {
         ClearDrawing();
+        
         DrawFarm();
         DrawRoute(Farm, _routingOptimiser.OverallBestRouting);
-        GD.Print(_routingOptimiser.OverallBestCost); // TODO - draw to screen
+        
+        Vector2 offset = new Vector2(1.0f, 0.0f) * 15000;
+        DrawFarm(offset);
+        DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset);
+        
+        GD.Print(_routingOptimiser.OverallBestCost, _routingOptimiser.LastBestCost); // TODO - draw to screen
     }
 
     private void ClearDrawing()
@@ -87,62 +95,78 @@ public partial class AcoNode : Node
         _pointVisualizer.ClearLines();
     }
 
-    private void DrawRoute(Farm farm, Connection[] route)
+    private void DrawRoute(Farm farm, Connection[] route, Vector2 offset = default)
     {
-        Dictionary<int, double> generation = new();
-        Dictionary<int, double> load = new();
-        
-        int[] wtgIndices = farm.GetWtgNodeIndices();
-        foreach (int wtgIndex in wtgIndices)
-        {
-            generation[wtgIndex] = 8.0f;  // TODO - get actual value
-        }
-        
-        int[] ospIndices = farm.GetOspNodeIndices();
-        
-        KirchoffCalculator.Result result = KirchoffCalculator.Solve(farm.AllNodes, route, generation, ospIndices);
-
-        float maxPowerFlow = 0;
         foreach (var connection in route)
         {
-            float powerflow = (float)result.FlowByConnectionMW[connection];
-            maxPowerFlow = Mathf.Max(maxPowerFlow, powerflow);
-        }
-
-        foreach (var connection in route)
-        {
-            float relativePowerFlow = (float)result.FlowByConnectionMW[connection] / maxPowerFlow;
             (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 50.0f, new Color(1, 1 - relativePowerFlow, 1 - relativePowerFlow));
+            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 50.0f, new Color(0, 0, 1));
         }
+        
+        // Dictionary<int, double> generation = new();
+        // Dictionary<int, double> load = new();
+        //
+        // int[] wtgIndices = farm.GetWtgNodeIndices();
+        // foreach (int wtgIndex in wtgIndices)
+        // {
+        //     generation[wtgIndex] = 8.0f;  // TODO - get actual value
+        // }
+        //
+        // int[] ospIndices = farm.GetOspNodeIndices();
+        //
+        // KirchoffCalculator.Result result = KirchoffCalculator.Solve(farm.AllNodes, route, generation, ospIndices);
+        //
+        // float maxPowerFlow = 0;
+        // foreach (var connection in route)
+        // {
+        //     float powerflow = (float)result.FlowByConnectionMw[connection];
+        //     maxPowerFlow = Mathf.Max(maxPowerFlow, powerflow);
+        // }
+        //
+        // foreach (var connection in route)
+        // {
+        //     float relativePowerFlow = (float)result.FlowByConnectionMw[connection] / maxPowerFlow;
+        //     (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
+        //     _pointVisualizer.AddLine(line, 50.0f, new Color(1, 1 - relativePowerFlow, 1 - relativePowerFlow));
+        // }
     }
 
-    private void DrawFarm()
+    private void DrawFarm(Vector2 offset = default)
     {
         foreach (Vector2 wtgNode in Farm.WtgNodes)
         {
-            _pointVisualizer.AddPoint(wtgNode, 50f, new Color(1, 0, 0));
+            _pointVisualizer.AddPoint(GetOffsetNode(wtgNode, offset), 50f, new Color(1, 0, 0));
         }
 
         foreach (Vector2 ospNode in Farm.OspNodes)
         {
-            _pointVisualizer.AddPoint(ospNode, 100f, new Color(0, 1, 0));
+            _pointVisualizer.AddPoint(GetOffsetNode(ospNode, offset), 100f, new Color(0, 1, 0));
         }
     }
 
-    private void DrawPossibleConnections()
+    private void DrawPossibleConnections(Vector2 offset = default)
     {
         foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.WtgConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
+            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 0.0f, new Color(1, 1, 1));
         }
         
         foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.OspConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 0.0f, new Color(1, 1, 1));
+            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 0.0f, new Color(1, 1, 1));
         }
+    }
+
+
+    private Vector2 GetOffsetNode(Vector2 node, Vector2 offset)
+    {
+        return node + offset;
+    }
+    private (Vector2, Vector2) GetOffsetLine((Vector2, Vector2) line, Vector2 offset)
+    {
+        return (GetOffsetNode(line.Item1, offset), GetOffsetNode(line.Item2, offset));
     }
     
 }

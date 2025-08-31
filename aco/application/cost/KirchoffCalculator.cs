@@ -1,18 +1,20 @@
-﻿using Google.OrTools.LinearSolver;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using gpuaco.aco.core; // For Vector2
+using Google.OrTools.LinearSolver;
+using gpuaco.aco.core;
+
+// For Vector2
 
 
-namespace gpuaco.aco.application;
+namespace gpuaco.aco.application.cost;
 
-public class KirchoffCalculator
+public static class KirchoffCalculator
 {
 public sealed class Result
         {
-            public Dictionary<Connection, double> FlowByConnectionMW { get; } = new();
+            public Dictionary<Connection, double> FlowByConnectionMw { get; } = new();
             public double ObjectiveValue { get; init; }
         }
 
@@ -25,7 +27,7 @@ public sealed class Result
 public static Result Solve(
     IReadOnlyList<Vector2> nodePositions,
     IReadOnlyList<Connection> connections,
-    IReadOnlyDictionary<int, double> generationMW,
+    IReadOnlyDictionary<int, double> generationMw,
     IReadOnlyCollection<int> ospNodeIndices) // OSP nodes as sinks
 {
     Solver solver = Solver.CreateSolver("GLOP_LINEAR_PROGRAMMING");
@@ -54,7 +56,7 @@ public static Result Solve(
     // KCL constraints
     for (int node = 0; node < nodeCount; node++)
     {
-        double generationAtNode = generationMW.TryGetValue(node, out double g) ? g : 0.0;
+        double generationAtNode = generationMw.GetValueOrDefault(node, 0.0);
 
         // If node is an OSP sink, allow any incoming flow to “stop” there
         if (ospNodeIndices.Contains(node))
@@ -83,8 +85,8 @@ public static Result Solve(
 
     var result = new Result { ObjectiveValue = solver.Objective().Value() };
     foreach (var conn in connections)
-        result.FlowByConnectionMW[conn] = flowByConnection[conn].SolutionValue();
+        result.FlowByConnectionMw[conn] = flowByConnection[conn].SolutionValue();
 
     return result;
-}
     }
+}

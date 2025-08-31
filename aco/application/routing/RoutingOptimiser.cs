@@ -1,13 +1,12 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using gpuaco.aco.application.cost;
 using gpuaco.aco.core;
-using static Godot.GD;
 using Vector2 = System.Numerics.Vector2;
 
-namespace gpuaco.aco.application;
+namespace gpuaco.aco.application.routing;
 
 public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections)
 {
@@ -16,13 +15,19 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private static readonly int AntsPerIteration = 100;
     private static readonly int AntsPerSubIteration = 10;
     private static readonly float PheromoneEvaporationRate = 0.01f;
-    private static readonly float MinPheromoneSuccessMultiplier = 1.001f;
+    private static readonly float PheromoneSuccessMultiplier = 2.00f;
+    
+    private static readonly float PheromoneMin = 0.0001f;
+    private static readonly float PheromoneMax = 3.0f;
     
     private Pheromones _pheromones = GenerateStartingPheromones(farm, possibleConnections);
     public Connection[] OverallBestRouting = [];
-    public float OverallBestCost = float.MaxValue;
+    public Connection[] LastBestRouting = [];
     
-    public Connection[] UpdateOptimalCableRouting()
+    public float OverallBestCost = float.MaxValue;
+    public float LastBestCost = float.MaxValue;
+    
+    public void UpdateOptimalCableRouting()
     {
         Random random = new();
         
@@ -59,16 +64,22 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
             }
         }
         
-        float averageCost = costs.Average();
-        UpdatePheromones(ref _pheromones, ConnectionUtils.FlattenConnections(bestRouting), bestCost / averageCost);
+        UpdatePheromones(ref _pheromones, ConnectionUtils.FlattenConnections(bestRouting), bestCost / costs.Average());
 
+        GD.Print("debug  ", _pheromones.WtgConnectionPheromonesPerWtg[0][0], " ",
+            " ",_pheromones.WtgConnectionPheromonesPerWtg[0][1],
+            " ",_pheromones.WtgConnectionPheromonesPerWtg[0][2],
+            " ",_pheromones.WtgConnectionPheromonesPerWtg[0][3]);
+
+        
         if (bestCost < OverallBestCost)
         {
             OverallBestRouting = ConnectionUtils.FlattenConnections(bestRouting);
             OverallBestCost = bestCost;
         }
-        
-        return ConnectionUtils.FlattenConnections(bestRouting);  // so each iteration can be inspected
+ 
+        LastBestRouting = ConnectionUtils.FlattenConnections(bestRouting);
+        LastBestCost = bestCost;
     }
 
     private int GetOtherRouteIndex(int routeIndex, Connection[][] routing, Vector2[] routeMidpoints, Random random)
@@ -98,7 +109,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         
     }
 
-    public Vector2 GetRouteMidpoint(Connection[] route)
+    private Vector2 GetRouteMidpoint(Connection[] route)
     {
         Vector2 midpoint = new Vector2(0.0f, 0.0f);
 
@@ -111,7 +122,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         return midpoint / (route.Length + 1);
     }
 
-    public (Connection[][], float) GetBestRoutingAndCost(Connection[][][] routings, float[] costs)
+    private (Connection[][], float) GetBestRoutingAndCost(Connection[][][] routings, float[] costs)
     {
         int bestIndex = 0;
         float bestCost = float.MaxValue;
@@ -127,8 +138,8 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 
         return (routings[bestIndex], bestCost);
     }
-    
-    public (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
+
+    private (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
         Connection[][]? routing = null, Connection[][]? routingToRemove = null)
     {
         (Connection[][], float)[] results = new (Connection[][], float)[count];
@@ -167,19 +178,6 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 
     private void UpdatePheromones(ref Pheromones pheromones, Connection[] bestRouting, float bestCostOverAverageCost)
     {
-        // Evaporate all pheromones
-        for (int i = 0; i < farm.WtgCount; i++)
-        {
-            for (int j = 0; j < pheromones.WtgConnectionPheromonesPerWtg[i].Length; j++)
-            {
-                pheromones.WtgConnectionPheromonesPerWtg[i][j] *= 1 - PheromoneEvaporationRate;
-            }
-            for (int j = 0; j < pheromones.OspConnectionPheromonesPerWtg[i].Length; j++)
-            {
-                pheromones.OspConnectionPheromonesPerWtg[i][j] *= 1 - PheromoneEvaporationRate;
-            }
-        }
-        
         // Boost all pheromones in route
         foreach (Connection connection in bestRouting)
         {
@@ -194,7 +192,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection wtgConnection = wtgConnections[i];
                 if (wtgConnection.Node2 == connection.Node2)
                 {
-                    wtgPheromones[i] *= Mathf.Max(MinPheromoneSuccessMultiplier, 1 / bestCostOverAverageCost);
+                    wtgPheromones[i] *= PheromoneSuccessMultiplier / bestCostOverAverageCost;
                     break;
                 }
             }
@@ -207,11 +205,27 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection ospConnection = ospConnections[i];
                 if (ospConnection.Node2 == connection.Node2)
                 {
-                    ospPheromones[i] *= Mathf.Max(MinPheromoneSuccessMultiplier,  1 / bestCostOverAverageCost);
+                    ospPheromones[i] *= PheromoneSuccessMultiplier / bestCostOverAverageCost;
                     break;
                 }
             }
 
+            // Evaporate and cap all pheromones
+            for (int i = 0; i < farm.WtgCount; i++)
+            {
+                for (int j = 0; j < pheromones.WtgConnectionPheromonesPerWtg[i].Length; j++)
+                {
+                    pheromones.WtgConnectionPheromonesPerWtg[i][j] *= 1 - PheromoneEvaporationRate;
+                    pheromones.WtgConnectionPheromonesPerWtg[i][j] = Mathf.Clamp(pheromones.WtgConnectionPheromonesPerWtg[i][j], PheromoneMin, PheromoneMax);
+
+                }
+                for (int j = 0; j < pheromones.OspConnectionPheromonesPerWtg[i].Length; j++)
+                {
+                    pheromones.OspConnectionPheromonesPerWtg[i][j] *= 1 - PheromoneEvaporationRate;
+                    pheromones.OspConnectionPheromonesPerWtg[i][j] = Mathf.Clamp(pheromones.OspConnectionPheromonesPerWtg[i][j], PheromoneMin, PheromoneMax);
+                }
+            }
+            
         }
     }
     

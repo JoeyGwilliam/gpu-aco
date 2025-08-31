@@ -5,14 +5,14 @@ using Godot;
 using gpuaco.aco.core;
 using Vector2 = System.Numerics.Vector2;
 
-namespace gpuaco.aco.application;
+namespace gpuaco.aco.application.routing;
 
 public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections)
 {
     private bool[] _connectedWtgs = new bool[farm.WtgCount];
     private List<Connection[]> _routing = [];
 
-    private const float ExploratoryExponent = 1.5f;
+    private const float ExploratoryExponent = 2.5f;
     private const float PheromoneExponent = 0.5f;
 
     public void SetRouting(Connection[][] routing)
@@ -53,10 +53,10 @@ public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections
         
         return _routing.ToArray();
     }
-    
-    public Connection[] GenerateRoutingFromWtg(int wtgIndex, Pheromones pheromones)
+
+    private Connection[] GenerateRoutingFromWtg(int wtgIndex, Pheromones pheromones)
     {
-        Connection[] route = new Connection[farm.WtgCount * 10];  // Could tour through every other WTG then hit an OSP
+        Connection[] route = new Connection[farm.WtgCount * 100];  // Could tour through every other WTG then hit an OSP
         int routeLength = 0;
         Random random = new Random();
 
