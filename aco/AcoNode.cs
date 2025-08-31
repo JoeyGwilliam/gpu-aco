@@ -45,7 +45,6 @@ public partial class AcoNode : Node
     private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
     private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
     private RoutingOptimiser _routingOptimiser = new(Farm, PossibleConnections);
-    private Connection[] _routing = [];
 
     private void ResetSimulation()
     {
@@ -57,7 +56,7 @@ public partial class AcoNode : Node
         }
         
         _routingOptimiser = new RoutingOptimiser(Farm, PossibleConnections);
-        UpdateRouting();
+        _routingOptimiser.UpdateOptimalCableRouting();
         UpdateDrawing();
     }
 
@@ -69,21 +68,16 @@ public partial class AcoNode : Node
             return;
         }
 
-        UpdateRouting();
+        _routingOptimiser.UpdateOptimalCableRouting();
         UpdateDrawing();
-    }
-
-    private void UpdateRouting()
-    {
-        
-        _routing = _routingOptimiser.UpdateOptimalCableRouting();
     }
 
     private void UpdateDrawing()
     {
         ClearDrawing();
         DrawFarm();
-        DrawRoute(Farm, _routing);
+        DrawRoute(Farm, _routingOptimiser.OverallBestRouting);
+        GD.Print(_routingOptimiser.OverallBestCost); // TODO - draw to screen
     }
 
     private void ClearDrawing()

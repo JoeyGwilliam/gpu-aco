@@ -25,26 +25,21 @@ public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections
             _connectedWtgs[i] = true;
         }
     }
-    public void RemoveRoutes(Connection[] routes)
+    public void RemoveRouting(Connection[][] routing)
     {
-        foreach (Connection connection in routes)
+        foreach (Connection[] route in routing)
         {
-            if (farm.GetNodeType(connection.Node1) is NodeType.Wtg)
-            {
-                _connectedWtgs[connection.Node1] = false;
-            }
-            if (farm.GetNodeType(connection.Node2) is NodeType.Wtg)
-            {
-                _connectedWtgs[connection.Node2] = false;
-            }
+            _routing = _routing.Where(r => r != route).ToList();
         }
         
-        // More chatgpt shite
-        HashSet<Connection> removeSet = [..routes];
-
-        _routing = new List<Connection[]>(_routing
-            .Select(route => route.Where(connection => !removeSet.Contains(connection)).ToArray())
-            .ToArray());
+        Connection[] flatRouting = ConnectionUtils.FlattenConnections(_routing.ToArray());
+        HashSet<int> connectedNodes = ConnectionUtils.FindConnectedNodes(flatRouting, farm.GetOspNodeIndices());
+        
+        _connectedWtgs = new bool[farm.WtgCount];
+        foreach (var connectedNode in connectedNodes.Where(connectedNode => farm.GetNodeType(connectedNode) == NodeType.Wtg))
+        {
+            _connectedWtgs[connectedNode] = true;
+        }
     }
     
     public Connection[][] GenerateRouting(Pheromones pheromones)

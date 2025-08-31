@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Threading.Tasks;
+using Godot;
 using gpuaco.aco.core;
 using static Godot.GD;
+using Vector2 = System.Numerics.Vector2;
 
 namespace gpuaco.aco.application;
 
@@ -14,10 +15,12 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     
     private static readonly int AntsPerIteration = 100;
     private static readonly int AntsPerSubIteration = 10;
-    private static readonly float PheromoneEvaporationRate = 0.001f;
-    private static readonly float PheromoneSuccessMultiplier = 1.01f;
+    private static readonly float PheromoneEvaporationRate = 0.01f;
+    private static readonly float MinPheromoneSuccessMultiplier = 1.001f;
     
     private Pheromones _pheromones = GenerateStartingPheromones(farm, possibleConnections);
+    public Connection[] OverallBestRouting = [];
+    public float OverallBestCost = float.MaxValue;
     
     public Connection[] UpdateOptimalCableRouting()
     {
@@ -42,10 +45,10 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         {
             // Remove this and another route from the routing
             int otherRouteIndex = GetOtherRouteIndex(routeIndex, routingToImprove, routeMidpoints, random);
-            Connection[] routesToRemoved = routingToImprove[routeIndex].Concat(routingToImprove[otherRouteIndex]).ToArray();
+            Connection[][] routingToRemove = [routingToImprove[routeIndex], routingToImprove[otherRouteIndex]];
         
             // Generate a new routing filling in the new gaps
-            (Connection[][][] subRoutings, float[] subCosts) = GenerateAndCostRoutings(_pheromones, AntsPerSubIteration, bestRouting, routesToRemoved);
+            (Connection[][][] subRoutings, float[] subCosts) = GenerateAndCostRoutings(_pheromones, AntsPerSubIteration, bestRouting, routingToRemove);
             (Connection[][] bestSubRouting, float bestSubCost) = GetBestRoutingAndCost(subRoutings, subCosts);
             
             // If an improvement has been made, use it
@@ -56,9 +59,16 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
             }
         }
         
-        UpdatePheromones(ref _pheromones, ConnectionUtils.FlattenConnections(bestRouting), bestCost);
-        Print(bestCost);
-        return ConnectionUtils.FlattenConnections(bestRouting);
+        float averageCost = costs.Average();
+        UpdatePheromones(ref _pheromones, ConnectionUtils.FlattenConnections(bestRouting), bestCost / averageCost);
+
+        if (bestCost < OverallBestCost)
+        {
+            OverallBestRouting = ConnectionUtils.FlattenConnections(bestRouting);
+            OverallBestCost = bestCost;
+        }
+        
+        return ConnectionUtils.FlattenConnections(bestRouting);  // so each iteration can be inspected
     }
 
     private int GetOtherRouteIndex(int routeIndex, Connection[][] routing, Vector2[] routeMidpoints, Random random)
@@ -119,13 +129,13 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     }
     
     public (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
-        Connection[][]? routing = null, Connection[]? routesToRemove = null)
+        Connection[][]? routing = null, Connection[][]? routingToRemove = null)
     {
         (Connection[][], float)[] results = new (Connection[][], float)[count];
 
         Parallel.For((long)0, count, i =>
         {
-            results[i] = GenerateAndCostSingleRouting(pheromones, routing, routesToRemove);
+            results[i] = GenerateAndCostSingleRouting(pheromones, routing, routingToRemove);
         });
 
         // Split into two arrays
@@ -142,12 +152,12 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     }
     
     private (Connection[][], float) GenerateAndCostSingleRouting(Pheromones pheromones, 
-        Connection[][]? routing = null, Connection[]? routesToRemove = null)
+        Connection[][]? routing = null, Connection[][]? routingToRemove = null)
     {
         RoutingGenerator routingGenerator = new(farm, possibleConnections);
         
         if (routing != null) {routingGenerator.SetRouting(routing);}
-        if (routesToRemove != null) {routingGenerator.RemoveRoutes(routesToRemove);}
+        if (routingToRemove != null) {routingGenerator.RemoveRouting(routingToRemove);}
         
         Connection[][] connections = routingGenerator.GenerateRouting(pheromones);
         Connection[] flatConnections = ConnectionUtils.FlattenConnections(connections);
@@ -155,7 +165,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         return (connections, _routingCostCalculator.CalculateCost(farm, flatConnections));
     }
 
-    private void UpdatePheromones(ref Pheromones pheromones, Connection[] bestRouting, float bestCost)
+    private void UpdatePheromones(ref Pheromones pheromones, Connection[] bestRouting, float bestCostOverAverageCost)
     {
         // Evaporate all pheromones
         for (int i = 0; i < farm.WtgCount; i++)
@@ -184,7 +194,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection wtgConnection = wtgConnections[i];
                 if (wtgConnection.Node2 == connection.Node2)
                 {
-                    wtgPheromones[i] *= PheromoneSuccessMultiplier;
+                    wtgPheromones[i] *= Mathf.Max(MinPheromoneSuccessMultiplier, 1 / bestCostOverAverageCost);
                     break;
                 }
             }
@@ -197,7 +207,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 Connection ospConnection = ospConnections[i];
                 if (ospConnection.Node2 == connection.Node2)
                 {
-                    ospPheromones[i] *= PheromoneSuccessMultiplier;
+                    ospPheromones[i] *= Mathf.Max(MinPheromoneSuccessMultiplier,  1 / bestCostOverAverageCost);
                     break;
                 }
             }

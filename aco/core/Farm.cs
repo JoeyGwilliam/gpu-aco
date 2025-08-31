@@ -22,6 +22,17 @@ public struct Farm(Vector2[] wtgNodes, Vector2[] ospNodes)
     {
         return ospIndex + WtgNodes.Length;
     }
+    
+    public readonly int[] GetOspNodeIndices()
+    {
+        int[] ospIndices = new int[OspCount];
+
+        for (int i = 0; i < OspCount; i++)
+        {
+            ospIndices[i] = WtgNodes.Length + i;
+        }
+        return ospIndices;
+    }
 
     public readonly NodeType GetNodeType(int nodeIndex)
     {
