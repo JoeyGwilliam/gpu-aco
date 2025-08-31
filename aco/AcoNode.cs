@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using gpuaco.aco.application;
 using gpuaco.aco.core;
@@ -88,10 +89,31 @@ public partial class AcoNode : Node
 
     private void DrawRoute(Farm farm, Connection[] route)
     {
+        Dictionary<int, double> generation = new();
+        Dictionary<int, double> load = new();
+        
+        int[] wtgIndices = farm.GetWtgNodeIndices();
+        foreach (int wtgIndex in wtgIndices)
+        {
+            generation[wtgIndex] = 8.0f;  // TODO - get actual value
+        }
+        
+        int[] ospIndices = farm.GetOspNodeIndices();
+        
+        KirchoffCalculator.Result result = KirchoffCalculator.Solve(farm.AllNodes, route, generation, ospIndices);
+
+        float maxPowerFlow = 0;
         foreach (var connection in route)
         {
+            float powerflow = (float)result.FlowByConnectionMW[connection];
+            maxPowerFlow = Mathf.Max(maxPowerFlow, powerflow);
+        }
+
+        foreach (var connection in route)
+        {
+            float relativePowerFlow = (float)result.FlowByConnectionMW[connection] / maxPowerFlow;
             (Vector2, Vector2) line = (farm.AllNodes[connection.Node1], farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(line, 50.0f, new Color(0, 0, 1));
+            _pointVisualizer.AddLine(line, 50.0f, new Color(1, 1 - relativePowerFlow, 1 - relativePowerFlow));
         }
     }
 

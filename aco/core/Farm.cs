@@ -33,6 +33,17 @@ public struct Farm(Vector2[] wtgNodes, Vector2[] ospNodes)
         }
         return ospIndices;
     }
+    
+    public readonly int[] GetWtgNodeIndices()
+    {
+        int[] wtgIndices = new int[WtgCount];
+
+        for (int i = 0; i < WtgCount; i++)
+        {
+            wtgIndices[i] = i;
+        }
+        return wtgIndices;
+    }
 
     public readonly NodeType GetNodeType(int nodeIndex)
     {
