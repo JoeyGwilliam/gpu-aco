@@ -12,8 +12,8 @@ public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections
     private bool[] _connectedWtgs = new bool[farm.WtgCount];
     private List<Connection[]> _routing = [];
 
-    private const float ExploratoryExponent = 2.5f;
-    private const float PheromoneExponent = 0.5f;
+    private const float ExploratoryExponent = 1.5f;
+    private const float PheromoneExponent = 1f;
     
     // Priority queue item
     private record struct WtgDistance(int Index, float DistanceSq);

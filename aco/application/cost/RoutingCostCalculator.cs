@@ -46,6 +46,6 @@ public class RoutingCostCalculator
         CableSpecs cableSpecs = CableSelector.GetCableSpecs(powerFlow);
         //
         // TODO - calculate power losses
-        return connectionLength; //connectionLength * cableSpecs.CostPerMetre;
+        return connectionLength * cableSpecs.CostPerMetre;
     }
 }

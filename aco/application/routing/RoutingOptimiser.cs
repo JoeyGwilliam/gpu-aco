@@ -13,12 +13,12 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private readonly RoutingCostCalculator _routingCostCalculator = new();
     
     private static readonly int AntsPerIteration = 100;
-    private static readonly int AntsPerSubIteration = 10;
+    private static readonly int AntsPerSubIteration = 1;
     
-    private static readonly int SubProblemRouteCount = 4;
+    private static readonly int SubProblemRouteCount = 2;
     
-    private static readonly float PheromoneEvaporationRate = 0.01f;
-    private static readonly float PheromoneSuccessMultiplier = 0.1f;
+    private static readonly float PheromoneEvaporationRate = 0.001f;
+    private static readonly float PheromoneSuccessMultiplier = 0.5f;
     private static readonly float PheromoneMin = 0.0001f;
     private static readonly float PheromoneMax = 3.0f;
     private static readonly float PheromoneDeltaMin = 0.001f;
