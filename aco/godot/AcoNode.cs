@@ -48,18 +48,28 @@ public partial class AcoNode : Node
     private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
     private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
     private RoutingOptimiser _routingOptimiser = new(Farm, PossibleConnections);
+    
+
 
     private void ResetSimulation()
     {
-        // Add the point visualiser to the node tree if it does not already exist
-        PointVisualizer existingVisualizer = GetChild<PointVisualizer>(idx: 0);
-        if (existingVisualizer == null)
-        {
-            AddChild(_pointVisualizer);
-        }
-        
+        _pointVisualizer = this.EnsureChild<PointVisualizer>("PointVisualizer");
+        _pointVisualizer.Scale = new Godot.Vector2(0.1f, 0.1f);
+        DebugGUI debugGui = this.EnsureChild<DebugGUI>("DebugGUI");
+        debugGui.Initialise(this);
+
         _routingOptimiser = new RoutingOptimiser(Farm, PossibleConnections);
         _routingOptimiser.UpdateOptimalCableRouting();
+        
+        // Set up cost graphing
+        DebugGUI.Settings.graphWidth = 1000;
+        DebugGUI.Settings.graphHeight = 400;
+
+        DebugGUI.ClearGraph(this);
+        DebugGUI.RemoveGraph(this);
+        DebugGUI.SetGraphProperties("Overall", "Overall Best Cost (£m)", 0, 100, 0, Colors.Green, false);
+        DebugGUI.SetGraphProperties("Iteration", "Iteration Best Cost (£m)", 0, 100, 0, Colors.Red, false);
+        
         UpdateDrawing();
     }
 
@@ -85,8 +95,12 @@ public partial class AcoNode : Node
         Vector2 offset = new Vector2(1.0f, 0.0f) * 15000;
         DrawFarm(offset);
         DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset);
-        
-        GD.Print(_routingOptimiser.OverallBestCost, " ", _routingOptimiser.LastBestCost); // TODO - draw to screen
+
+        DebugGUI.Graph("Overall", _routingOptimiser.OverallBestCost / 1000000.0f);
+        DebugGUI.Graph("Iteration", _routingOptimiser.LastBestCost / 1000000.0f);
+        GD.Print("Best Overall Cost: ", _routingOptimiser.OverallBestCost);
+        GD.Print("Best Iteration Cost: ", _routingOptimiser.LastBestCost); // TODO - draw to screen
+        GD.Print(""); // TODO - draw to screen
     }
 
     private void ClearDrawing()
