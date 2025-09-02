@@ -1,10 +1,13 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using gpuaco.aco.application.cost;
 using gpuaco.aco.core;
+using Environment = System.Environment;
 using Vector2 = System.Numerics.Vector2;
 
 namespace gpuaco.aco.application.routing;
@@ -14,7 +17,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private readonly RoutingCostCalculator _routingCostCalculator = new();
     
     private static readonly int AntsPerIteration = 100;
-    private static readonly int AntsPerSubIteration = 1;
+    private static readonly int AntsPerSubIteration = 10;
     
     private static readonly int SubProblemRouteCount = 5;
     
@@ -36,6 +39,9 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     {
         Random random = new();
         
+        Stopwatch stopwatch = new();
+        stopwatch.Start();
+        
         // Do a dumb update
         (Connection[][][] routings, float[] costs) = GenerateAndCostRoutings(_pheromones, AntsPerIteration);
         (Connection[][] bestRouting, float bestCost) = GetBestRoutingAndCost(routings, costs);
@@ -49,8 +55,8 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
         {
             routeMidpoints[i] = GetRouteMidpoint(routingToImprove[i]);
         }
-        
-        List<int> removedRoots = new();
+
+        List<int> removedRoots = [];
         // Every single route has at least 1 re-calculation
         for (int routeIndex = 0; routeIndex < routingToImprove.Length - 1; routeIndex++)
         {
@@ -58,7 +64,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
             {
                 continue;
             }
-
+            
             // Remove this and another route from the routing   
             int subProblemSize = Math.Min(SubProblemRouteCount, routingToImprove.Length - 1);
             
@@ -84,9 +90,9 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
                 bestCost = bestSubCost;
             }
         }
-        
+
         UpdatePheromones(ConnectionUtils.FlattenConnections(bestRouting), bestCost / costs.Average());
-        
+
         if (bestCost < OverallBestCost)
         {
             OverallBestRouting = ConnectionUtils.FlattenConnections(bestRouting);
@@ -161,19 +167,29 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
 
         return (routings[bestIndex], bestCost);
     }
-
-    private (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count, 
+    
+    private (Connection[][][], float[]) GenerateAndCostRoutings(Pheromones pheromones, int count,
         Connection[][]? routing = null, Connection[][]? routingToRemove = null)
     {
         Connection[][][] routings = new Connection[count][][];
         float[] costs = new float[count];
 
-        Parallel.For(0, count, i =>
-        {
-            (Connection[][] routingResult, float cost) = GenerateAndCostSingleRouting(pheromones, routing, routingToRemove);
-            routings[i] = routingResult;
-            costs[i] = cost;
-        });
+        // Use dynamic partitioning for better load balancing
+        var rangePartitioner = Partitioner.Create(0, count, 1);
+
+        Parallel.ForEach(rangePartitioner,
+            new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+            (range, _) =>
+            {
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    (Connection[][] routingResult, float cost) = GenerateAndCostSingleRouting(
+                        pheromones, routing, routingToRemove);
+
+                    routings[i] = routingResult;
+                    costs[i] = cost;
+                }
+            });
 
         return (routings, costs);
     }

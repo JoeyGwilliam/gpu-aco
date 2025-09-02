@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using gpuaco.aco.core;
 
-using System.Collections.Generic;
-using System.Linq;
-
-
 namespace gpuaco.aco.application.cost;
 
 public class RoutingCostCalculator
@@ -18,36 +14,38 @@ public class RoutingCostCalculator
     
     private float GetTotalCableCost(Farm farm, Connection[] route)
     {
-        Dictionary<int, double> generation = new();
         
-        int[] wtgIndices = farm.GetWtgNodeIndices();
-        foreach (int wtgIndex in wtgIndices)
-        {
-            generation[wtgIndex] = 8.0f;  // 8 MW wind turbines
-        }
-        
-        int[] ospIndices = farm.GetOspNodeIndices();
-        
-        float totalCost = 0;
-        
-        // Get cost of individual cables
-        try
-        {
-            KirchoffCalculator.Result result = KirchoffCalculator.Solve(farm.AllNodes, route, generation, ospIndices);
-            totalCost += GetCableCosts(farm, route, result);
-        }
-        catch (InvalidOperationException)
-        {
-            return float.MaxValue;  // Impossible routing - just say its super expensive            
-        }
-        
-        // Get cost of jointing to WTGs and OSPs
-        totalCost += GetJointingCosts(farm, route);
-        
-        // Get cost of cables crossing over each other
-        totalCost += GetCrossingCosts(farm, route);
-
-        return totalCost;
+        return GetCableLength(farm, route);
+        // Dictionary<int, double> generation = new();
+        //
+        // int[] wtgIndices = farm.GetWtgNodeIndices();
+        // foreach (int wtgIndex in wtgIndices)
+        // {
+        //     generation[wtgIndex] = 8.0f;  // 8 MW wind turbines
+        // }
+        //
+        // int[] ospIndices = farm.GetOspNodeIndices();
+        //
+        // float totalCost = 0;
+        //
+        // // Get cost of individual cables
+        // try
+        // {
+        //     KirchoffCalculator.Result result = KirchoffCalculator.Solve(farm.AllNodes, route, generation, ospIndices);
+        //     totalCost += GetCableCosts(farm, route, result);
+        // }
+        // catch (InvalidOperationException)
+        // {
+        //     return float.MaxValue;  // Impossible routing - just say its super expensive            
+        // }
+        //
+        // // Get cost of jointing to WTGs and OSPs
+        // totalCost += GetJointingCosts(farm, route);
+        //
+        // // Get cost of cables crossing over each other
+        // totalCost += GetCrossingCosts(farm, route);
+        //
+        // return totalCost;
 
     }
 
@@ -89,6 +87,18 @@ public class RoutingCostCalculator
         
         // https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/rpg2.12593
         return crossingCount * 1000000;
+    }
+    
+    private float GetCableLength(Farm farm, Connection[] route)
+    {
+        float totalLength = 0;
+
+        for (int i = 0; i < route.Length; i++)
+        {
+            totalLength += (farm.AllNodes[route[i].Node1] - farm.AllNodes[route[i].Node2]).Length();
+        }
+        
+        return totalLength;
     }
     
 }
