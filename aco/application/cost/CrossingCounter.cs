@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using System.Threading.Tasks;
 using gpuaco.aco.core;
 
 namespace gpuaco.aco.application.cost;
@@ -31,9 +32,12 @@ public static class CrossingCounter
 
     public static int CountLineCrossings(Connection[] connections, Vector2[] nodes)
     {
-        int crossingCount = 0;
-        for (int i = 0; i < connections.Length; i++)
+        int threadCount = Environment.ProcessorCount;
+        int[] partialCounts = new int[threadCount];
+
+        Parallel.For(0, connections.Length, i =>
         {
+            int localCount = 0;
             for (int j = i + 1; j < connections.Length; j++)
             {
                 Connection c1 = connections[i];
@@ -45,9 +49,17 @@ public static class CrossingCounter
                 Vector2 q2 = nodes[c2.Node2];
 
                 if (DoSegmentsIntersect(p1, q1, p2, q2))
-                    crossingCount++;
+                    localCount++;
             }
-        }
-        return crossingCount;
+
+            int threadIndex = Task.CurrentId.HasValue ? Task.CurrentId.Value % threadCount : 0;
+            partialCounts[threadIndex] += localCount; // no locks, small chance of collisions
+        });
+
+        int total = 0;
+        foreach (int count in partialCounts)
+            total += count;
+
+        return total;
     }
 }

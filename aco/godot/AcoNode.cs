@@ -55,8 +55,8 @@ public partial class AcoNode : Node
 
         DebugGUI.ClearGraph(this);
         DebugGUI.RemoveGraph(this);
-        DebugGUI.SetGraphProperties("Overall", "Overall Best Length (m)", 0, 120000, 0, Colors.Green, false);
-        DebugGUI.SetGraphProperties("Iteration", "Iteration Best Length (m)", 0, 120000, 0, Colors.Red, false);
+        DebugGUI.SetGraphProperties("Overall", "Overall Best Cost (£m)", 0, 500, 0, Colors.Green, false);
+        DebugGUI.SetGraphProperties("Iteration", "Iteration Best Cost (£m)", 0, 500, 0, Colors.Red, false);
         
         UpdateDrawing();
     }
@@ -87,8 +87,8 @@ public partial class AcoNode : Node
         // DrawPossibleConnections(offset2);
         DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset2);
 
-        DebugGUI.Graph("Overall", _routingOptimiser.OverallBestCost );
-        DebugGUI.Graph("Iteration", _routingOptimiser.LastBestCost );
+        DebugGUI.Graph("Overall", _routingOptimiser.OverallBestCost / 1000000.0f);
+        DebugGUI.Graph("Iteration", _routingOptimiser.LastBestCost / 1000000.0f);
         GD.Print("Best Overall Cost: ", _routingOptimiser.OverallBestCost);
         GD.Print("Best Iteration Cost: ", _routingOptimiser.LastBestCost);
         GD.Print("");
