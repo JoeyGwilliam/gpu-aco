@@ -13,7 +13,7 @@ public class RoutingGenerator(Farm farm, PossibleConnections possibleConnections
     private List<Connection[]> _routing = [];
 
     private const float ExploratoryExponent = 1.5f;
-    private const float PheromoneExponent = 1f;
+    private const float PheromoneExponent = 2f;
     
     // Priority queue item
     private record struct WtgDistance(int Index, float DistanceSq);

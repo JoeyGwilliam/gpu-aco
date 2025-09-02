@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using gpuaco.aco.application;
 using gpuaco.aco.application.cost;
 using gpuaco.aco.application.routing;
 using gpuaco.aco.core;
@@ -8,7 +7,7 @@ using gpuaco.aco.persistence;
 using gpuaco.display;
 using Vector2 = System.Numerics.Vector2;
 
-namespace gpuaco.aco;
+namespace gpuaco.aco.godot;
 
 [Tool]
 public partial class AcoNode : Node
@@ -29,21 +28,10 @@ public partial class AcoNode : Node
             _reset = value;
             ResetSimulation();
         }} 
-
-    // private bool _startSimulation = true; 
-    // [ExportGroup("Simulation")]
-    // [Export]
-    // public bool StartSimulation { get => _startSimulation;
-    //     set
-    //     {
-    //         _startSimulation = value;
-    //         RunSimulation();
-    //     }} 
-    
     // ======================================== BUTTONS SECTION END ========================================= //
 
     // Get a farm
-    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm(50);
+    private static readonly Farm Farm = DefaultFarm.GetDefaultFarm();
     
     private static readonly PossibleConnectionBuilder PossibleConnectionBuilder = new(Farm);
     private static readonly PossibleConnections PossibleConnections = PossibleConnectionBuilder.CalculatePossibleConnections();
@@ -67,8 +55,8 @@ public partial class AcoNode : Node
 
         DebugGUI.ClearGraph(this);
         DebugGUI.RemoveGraph(this);
-        DebugGUI.SetGraphProperties("Overall", "Overall Best Cost (£m)", 0, 100, 0, Colors.Green, false);
-        DebugGUI.SetGraphProperties("Iteration", "Iteration Best Cost (£m)", 0, 100, 0, Colors.Red, false);
+        DebugGUI.SetGraphProperties("Overall", "Overall Best Cost (£m)", 0, 500, 0, Colors.Green, false);
+        DebugGUI.SetGraphProperties("Iteration", "Iteration Best Cost (£m)", 0, 500, 0, Colors.Red, false);
         
         UpdateDrawing();
     }
@@ -89,18 +77,21 @@ public partial class AcoNode : Node
     {
         ClearDrawing();
         
-        DrawFarm();
-        DrawRouteWithPower(Farm, _routingOptimiser.OverallBestRouting);
+        Vector2 offset1 = new Vector2(0.0f, 0.3f) * 15000;
+        DrawFarm(offset1);
+        // DrawPossibleConnections(offset1);
+        DrawRouteWithPower(Farm, _routingOptimiser.OverallBestRouting, offset1);
         
-        Vector2 offset = new Vector2(1.0f, 0.0f) * 15000;
-        DrawFarm(offset);
-        DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset);
+        Vector2 offset2 = new Vector2(1.0f, 0.3f) * 15000;
+        DrawFarm(offset2);
+        // DrawPossibleConnections(offset2);
+        DrawRoute(Farm, _routingOptimiser.LastBestRouting, offset2);
 
         DebugGUI.Graph("Overall", _routingOptimiser.OverallBestCost / 1000000.0f);
         DebugGUI.Graph("Iteration", _routingOptimiser.LastBestCost / 1000000.0f);
         GD.Print("Best Overall Cost: ", _routingOptimiser.OverallBestCost);
-        GD.Print("Best Iteration Cost: ", _routingOptimiser.LastBestCost); // TODO - draw to screen
-        GD.Print(""); // TODO - draw to screen
+        GD.Print("Best Iteration Cost: ", _routingOptimiser.LastBestCost);
+        GD.Print("");
     }
 
     private void ClearDrawing()
@@ -165,13 +156,13 @@ public partial class AcoNode : Node
         foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.WtgConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 0.0f, new Color(1, 1, 1));
+            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 50.0f, new Color(0, 1, 0));
         }
         
         foreach (Connection connection in ConnectionUtils.FlattenConnections(PossibleConnections.OspConnectionsPerWtg))
         {
             (Vector2, Vector2) line = (Farm.AllNodes[connection.Node1], Farm.AllNodes[connection.Node2]);
-            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 0.0f, new Color(1, 1, 1));
+            _pointVisualizer.AddLine(GetOffsetLine(line, offset), 50.0f, new Color(0, 1, 0));
         }
     }
 

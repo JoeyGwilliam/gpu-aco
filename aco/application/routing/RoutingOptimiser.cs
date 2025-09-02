@@ -16,7 +16,7 @@ public class RoutingOptimiser(Farm farm, PossibleConnections possibleConnections
     private static readonly int AntsPerIteration = 100;
     private static readonly int AntsPerSubIteration = 1;
     
-    private static readonly int SubProblemRouteCount = 2;
+    private static readonly int SubProblemRouteCount = 5;
     
     private static readonly float PheromoneEvaporationRate = 0.001f;
     private static readonly float PheromoneSuccessMultiplier = 0.5f;
